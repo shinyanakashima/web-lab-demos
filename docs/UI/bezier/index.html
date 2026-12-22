@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canvas UI Drag & Drop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .draggable {
+            cursor: grab;
+        }
+
+        .drop-zone {
+            border: 2px dashed #cccccc;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        #saveButton {
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .container-title {
+            background-color: #2b6cb0;
+            padding: 16px;
+            color: white;
+            font-weight: bold;
+            text-align: center;
+            border-radius: 6px 6px 0 0;
+            width: 100%;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+        }
+
+        .container-items {
+            flex-grow: 1;
+            padding: 10px 20px;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        .container {
+            background-color: white;
+            padding: 0;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            width: 30%;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-sizing: border-box;
+        }
+
+        .container-wrapper {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px;
+            margin-bottom: 20px;
+            gap: 80px;
+            width: 100%;
+            max-width: 900px;
+            flex-direction: row;
+        }
+
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            width: 80%;
+        }
+
+        #clearBox {
+            border: 2px dashed #cccccc;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            width: 40%;
+            margin-top: 20px;
+        }
+
+        #saveWrapper {
+            margin-top: 20px;
+        }
+
+        .label {
+            background-color: #63B3ED;
+            padding: 12px 20px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            text-align: center;
+            cursor: grab;
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
+            word-wrap: break-word;
+            transition: background-color 0.3s ease;
+        }
+    </style>
+</head>
+
+<body class="flex justify-center items-center h-screen bg-gray-100 relative">
+    <canvas id="connectionCanvas" class="absolute top-0 left-0 w-full h-full pointer-events-none"></canvas>
+
+    <div class="main-container">
+        <div class="container-wrapper">
+            <div id="containerA" class="container">
+                <div class="container-title">サイネージ機器</div>
+                <div class="container-items" id="itemsA"></div>
+            </div>
+            <div id="containerB" class="container">
+                <div class="container-title">スライド</div>
+                <div class="container-items" id="itemsB"></div>
+            </div>
+            <div id="containerC" class="container">
+                <div class="container-title">共通スライド</div>
+                <div class="container-items" id="itemsC"></div>
+            </div>
+        </div>
+
+        <div id="clearBox" class="drop-zone">
+            Clear
+        </div>
+
+        <div id="saveWrapper" class="flex gap-4">
+            <button id="saveButton"
+                class="cursor-pointer bg-green-500 text-white py-3 px-6 rounded-md hover:bg-green-600">Export</button>
+            <input type="file" id="loadFile" accept=".json" class="hidden" />
+            <label for="loadFile"
+                class="cursor-pointer bg-blue-500 text-white py-3 px-5 rounded-md hover:bg-blue-600">設定ファイルを読み込む</label>
+            <button id="loadWebButton"
+                class="cursor-pointer bg-purple-500 text-white py-3 px-6 rounded-md hover:bg-purple-600">Webから読み込む</button>
+        </div>
+    </div>
+
+    <script>
+        const labelsA = ["機器A1", "機器A2", "機器A3"];
+        const labelsB = ["スライドID B1", "スライドID B2", "スライドID B3"];
+        const labelsC = ["アイテムC1", "アイテムC2", "アイテムC3"];
+
+        const connectionsAandB = new Map();
+        const connectionsBandC = new Map();
+        const canvas = document.getElementById("connectionCanvas");
+        const ctx = canvas.getContext("2d");
+
+        function createLabels(container, labels, prefix) {
+            labels.forEach((label, index) => {
+                const div = document.createElement("div");
+                div.id = `${prefix}-${index}`;
+                div.textContent = label;
+                div.className = "label draggable";
+                div.draggable = true;
+                div.addEventListener("dragstart", dragStart);
+                div.addEventListener("dragover", allowDrop);
+                div.addEventListener("drop", drop);
+                div.addEventListener("dragenter", dragEnter);
+                div.addEventListener("dragleave", dragLeave);
+                container.appendChild(div);
+            });
+        }
+
+        function dragStart(event) {
+            event.dataTransfer.clearData();
+            event.dataTransfer.setData("text", event.target.id);
+            event.target.style.backgroundColor = "#63B3ED";
+        }
+
+        function allowDrop(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+        }
+
+        function drop(event) {
+            event.preventDefault();
+            const sourceId = event.dataTransfer.getData("text");
+            const targetId = event.target.id;
+
+            if (sourceId.startsWith("a-") && targetId.startsWith("b-")) {
+                if (!connectionsAandB.has(sourceId)) {
+                    connectionsAandB.set(sourceId, new Set());
+                }
+                connectionsAandB.get(sourceId).add(targetId);
+            } else if (sourceId.startsWith("b-") && targetId.startsWith("a-")) {
+                if (!connectionsAandB.has(sourceId)) {
+                    connectionsAandB.set(sourceId, new Set());
+                }
+                connectionsAandB.get(sourceId).add(targetId);
+            } else if (sourceId.startsWith("b-") && targetId.startsWith("c-")) {
+                if (!connectionsBandC.has(sourceId)) {
+                    connectionsBandC.set(sourceId, new Set());
+                }
+                connectionsBandC.get(sourceId).add(targetId);
+            } else if (sourceId.startsWith("c-") && targetId.startsWith("b-")) {
+                if (!connectionsBandC.has(targetId)) {
+                    connectionsBandC.set(targetId, new Set());
+                }
+                connectionsBandC.get(targetId).add(sourceId);
+            } else {
+                return;
+            }
+            drawConnections();
+            event.target.style.backgroundColor = "#63B3ED";
+        }
+
+        function dragEnter(event) {
+            event.preventDefault();
+            const target = event.target;
+            target.style.backgroundColor = "pink";
+        }
+
+        function dragLeave(event) {
+            const target = event.target;
+            target.style.backgroundColor = "#63B3ED";
+        }
+
+        function getRandomColor() {
+            const letters = '0123456789ABCDEF';
+            let color = '#';
+            for (let i = 0; i < 6; i++) {
+                color += letters[Math.floor(Math.random() * 16)];
+            }
+            return color;
+        }
+
+        function drawConnections() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.lineWidth = 2;
+
+            connectionsAandB.forEach((targets, sourceId) => {
+                targets.forEach(targetId => {
+                    const start = document.getElementById(sourceId)?.getBoundingClientRect();
+                    const end = document.getElementById(targetId)?.getBoundingClientRect();
+                    if (start && end) {
+                        let startX, startY, endX, endY;
+                        if (sourceId.startsWith("b-") && targetId.startsWith("a-")) {
+                            startX = start.left;
+                            startY = start.top + start.height / 2;
+                            endX = end.right;
+                            endY = end.top + end.height / 2;
+                        } else if (sourceId.startsWith("a-") && targetId.startsWith("b-")) {
+                            startX = start.right;
+                            startY = start.top + start.height / 2;
+                            endX = end.left;
+                            endY = end.top + end.height / 2;
+                        } else {
+                            startX = start.right;
+                            startY = start.top + start.height / 2;
+                            endX = end.left;
+                            endY = end.top + end.height / 2;
+                        }
+                        ctx.beginPath();
+                        ctx.moveTo(startX, startY);
+                        ctx.bezierCurveTo(startX + (endX - startX) / 2, startY, endX - (endX - startX) / 2, endY, endX, endY);
+                        ctx.strokeStyle = getRandomColor();
+                        ctx.stroke();
+                    }
+                });
+            });
+
+            connectionsBandC.forEach((targets, sourceId) => {
+                targets.forEach(targetId => {
+                    const start = document.getElementById(sourceId)?.getBoundingClientRect();
+                    const end = document.getElementById(targetId)?.getBoundingClientRect();
+                    if (start && end) {
+                        const startX = start.right;
+                        const startY = start.top + start.height / 2;
+                        const endX = end.left;
+                        const endY = end.top + end.height / 2;
+                        ctx.beginPath();
+                        ctx.moveTo(startX, startY);
+                        ctx.bezierCurveTo(startX + 50, startY, endX - 50, endY, endX, endY);
+                        ctx.strokeStyle = getRandomColor();
+                        ctx.stroke();
+                    }
+                });
+            });
+        }
+
+        document.getElementById("clearBox").addEventListener("dragover", (event) => {
+            event.preventDefault();
+        });
+
+        document.getElementById("clearBox").addEventListener("drop", (event) => {
+            event.preventDefault();
+            const sourceId = event.dataTransfer.getData("text");
+
+            const confirmation = confirm("このアイテムの接続を全て削除しますか？");
+            if (!confirmation) return;
+
+            connectionsAandB.forEach((targets, sourceIdKey) => {
+                if (sourceId === sourceIdKey || targets.has(sourceId)) {
+                    targets.delete(sourceId);
+                    if (targets.size === 0) {
+                        connectionsAandB.delete(sourceIdKey);
+                    }
+                }
+            });
+
+            connectionsBandC.forEach((targets, sourceIdKey) => {
+                if (sourceId === sourceIdKey || targets.has(sourceId)) {
+                    targets.delete(sourceId);
+                    if (targets.size === 0) {
+                        connectionsBandC.delete(sourceIdKey);
+                    }
+                }
+            });
+
+            drawConnections();
+        });
+
+        document.getElementById("saveButton").addEventListener("click", () => {
+            const connectionArray = [];
+            connectionsAandB.forEach((targets, sourceId) => {
+                targets.forEach(targetId => {
+                    connectionArray.push({ source: sourceId, target: targetId });
+                });
+            });
+            connectionsBandC.forEach((targets, sourceId) => {
+                targets.forEach(targetId => {
+                    connectionArray.push({ source: sourceId, target: targetId });
+                });
+            });
+
+            const data = {
+                itemsA: labelsA,
+                itemsB: labelsB,
+                itemsC: labelsC,
+                connections: connectionArray
+            };
+
+            const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "export.json";
+            link.click();
+        });
+
+        document.getElementById("loadFile").addEventListener("change", (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const data = JSON.parse(e.target.result);
+
+                    document.getElementById("itemsA").innerHTML = "";
+                    document.getElementById("itemsB").innerHTML = "";
+                    document.getElementById("itemsC").innerHTML = "";
+
+                    createLabels(document.getElementById("itemsA"), data.itemsA, "a");
+                    createLabels(document.getElementById("itemsB"), data.itemsB, "b");
+                    createLabels(document.getElementById("itemsC"), data.itemsC, "c");
+
+                    connectionsAandB.clear();
+                    connectionsBandC.clear();
+                    data.connections.forEach((connection) => {
+                        const { source, target } = connection;
+                        if (source.startsWith("a-") && target.startsWith("b-")) {
+                            if (!connectionsAandB.has(source)) {
+                                connectionsAandB.set(source, new Set());
+                            }
+                            connectionsAandB.get(source).add(target);
+                        } else if (source.startsWith("b-") && target.startsWith("a-")) {
+                            if (!connectionsAandB.has(source)) {
+                                connectionsAandB.set(source, new Set());
+                            }
+                            connectionsAandB.get(source).add(target);
+                        } else if (source.startsWith("b-") && target.startsWith("c-")) {
+                            if (!connectionsBandC.has(source)) {
+                                connectionsBandC.set(source, new Set());
+                            }
+                            connectionsBandC.get(source).add(target);
+                        } else if (source.startsWith("c-") && target.startsWith("b-")) {
+                            if (!connectionsBandC.has(target)) {
+                                connectionsBandC.set(target, new Set());
+                            }
+                            connectionsBandC.get(target).add(source);
+                        }
+                    });
+
+                    drawConnections();
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        document.getElementById("loadWebButton").addEventListener("click", async () => {
+            const url = "./input.json";
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                document.getElementById("itemsA").innerHTML = "";
+                document.getElementById("itemsB").innerHTML = "";
+                document.getElementById("itemsC").innerHTML = "";
+
+                createLabels(document.getElementById("itemsA"), data.itemsA, "a");
+                createLabels(document.getElementById("itemsB"), data.itemsB, "b");
+                createLabels(document.getElementById("itemsC"), data.itemsC, "c");
+
+                connectionsAandB.clear();
+                connectionsBandC.clear();
+                data.connections.forEach((connection) => {
+                    const { source, target } = connection;
+                    if (source.startsWith("a-") && target.startsWith("b-")) {
+                        if (!connectionsAandB.has(source)) {
+                            connectionsAandB.set(source, new Set());
+                        }
+                        connectionsAandB.get(source).add(target);
+                    } else if (source.startsWith("b-") && target.startsWith("a-")) {
+                        if (!connectionsAandB.has(source)) {
+                            connectionsAandB.set(source, new Set());
+                        }
+                        connectionsAandB.get(source).add(target);
+                    } else if (source.startsWith("b-") && target.startsWith("c-")) {
+                        if (!connectionsBandC.has(source)) {
+                            connectionsBandC.set(source, new Set());
+                        }
+                        connectionsBandC.get(source).add(target);
+                    } else if (source.startsWith("c-") && target.startsWith("b-")) {
+                        if (!connectionsBandC.has(target)) {
+                            connectionsBandC.set(target, new Set());
+                        }
+                        connectionsBandC.get(target).add(source);
+                    }
+                });
+
+                drawConnections();
+            } catch (error) {
+                console.error("Error loading the data from the web:", error);
+            }
+        });
+
+        createLabels(document.getElementById("itemsA"), labelsA, "a");
+        createLabels(document.getElementById("itemsB"), labelsB, "b");
+        createLabels(document.getElementById("itemsC"), labelsC, "c");
+    </script>
+</body>
+
+</html>

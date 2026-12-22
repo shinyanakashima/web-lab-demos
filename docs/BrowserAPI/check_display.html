@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sinage Display Check Page</title>
+</head>
+
+<body>
+    <div id="header">
+        <h1>Sinage Display Check Page</h1>
+        <p id="resolution-status" style="font-size: 5em"></p>
+    </div>
+    <script>
+        // ウィンドウの幅を取得する
+        var windowWidth = window.innerWidth;
+
+        // 幅をコンソールに出力する
+        console.log('ウィンドウの幅: ' + windowWidth + 'px');
+
+        // 条件に基づいてメッセージを表示する
+        var resolutionStatus = document.getElementById('resolution-status');
+        if (windowWidth >= 3840) {
+            resolutionStatus.textContent = `4K解像度以上です. ${windowWidth}px`;
+        } else {
+            resolutionStatus.textContent = `4K解像度ではありません. ${windowWidth}px`;
+        }
+    </script>
+</body>
+
+</html>

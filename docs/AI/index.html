@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物体検出サンプル</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: auto;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+
+<body class="flex flex-col items-center bg-gray-100 min-h-screen py-8">
+    <h1 class="text-2xl font-semibold mb-4">物体検出サンプル</h1>
+    <div class="flex flex-col gap-4 w-full max-w-4xl">
+        <div class="flex gap-4">
+            <div class="flex-1">
+                <img id="image" class="max-w-full h-auto" alt="Uploaded Image">
+            </div>
+            <div class="flex-1 canvas-container">
+                <canvas id="canvas"></canvas>
+            </div>
+        </div>
+        <div class="flex justify-center">
+            <input type="file" id="upload" accept="image/*" class="px-4 py-2 border rounded">
+        </div>
+    </div>
+
+    <script>
+        const upload = document.getElementById('upload');
+        const image = document.getElementById('image');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        upload.addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                image.src = e.target.result;
+                image.onload = async () => {
+                    // キャンバスのサイズを画像の表示サイズに合わせる
+                    canvas.width = image.width;
+                    canvas.height = image.height;
+
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                    const model = await cocoSsd.load();
+                    const predictions = await model.detect(image);
+
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                    predictions.forEach(prediction => {
+                        const [x, y, width, height] = prediction.bbox;
+                        ctx.strokeStyle = 'red';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(x, y, width, height);
+                        ctx.font = '18px Arial';
+                        ctx.fillStyle = 'red';
+                        ctx.fillText(prediction.class, x, y > 10 ? y - 5 : 10);
+                    });
+                };
+            };
+            reader.readAsDataURL(file);
+        });
+    </script>
+</body>
+
+</html>

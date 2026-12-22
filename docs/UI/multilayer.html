@@ -1,0 +1,44 @@
+<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Layer study</title>
+<style>body{background:#102438;color:white;text-align:center;font:16px system-ui;overflow-x:hidden}main{margin:auto;width:320px}.container {
+					position: relative;
+					width: 360px;
+					margin-top: 240px;
+					background: rgba(0, 0, 0, 1);
+					background-size: cover;
+					transform: rotate(-20deg) skew(30deg) scale(0.9);
+					transition: 0.5s;
+
+				}
+
+				.container span {
+					position: absolute;
+					width: 300px;
+					height: 250px;
+					transition: 0.5s;
+					cursor: pointer;
+				}
+
+				.container:hover span:nth-child(4) {
+					transform: translate(160px, -160px);
+					opacity: 1;
+				}
+
+				.container:hover span:nth-child(3) {
+					transform: translate(120px, -120px);
+					opacity: 0.8;
+				}
+
+				.container:hover span:nth-child(2) {
+					transform: translate(80px, -80px);
+					opacity: 0.6;
+				}
+
+				.container:hover span:nth-child(1) {
+					transform: translate(40px, -40px);
+					opacity: 0.4;
+				}
+			
+.container span{left:0;top:0;box-shadow:0 0 0 2px white;border-radius:12px;display:grid;place-items:center;font:700 36px system-ui}
+@media(max-width:640px){main{transform:scale(.57) translateX(-55px);transform-origin:center top}}
+</style><h1>Layer study</h1>パネルにカーソルを合わせるか、タップしてください。
+<main><div class="container" tabindex="0" onclick="this.focus()"><span style="background:#494794">01</span><span style="background:#217ab6">02</span><span style="background:#089585">03</span><span style="background:#da7144">04</span></div></main>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NL42-A Web</title>
+</head>
+
+<body>
+  <h1>ぬるぬるくん（Debug）</h1>
+  <button onclick="onStartButtonClick()">接続</button>
+
+  <p>Chrome Developer Toolsを開いてね！</p>
+
+  <script>
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    class LineBreakTransformer {
+      constructor() {
+        this.chunks = "";
+      }
+
+      transform(chunk, controller) {
+        this.chunks += chunk;
+        const lines = this.chunks.split("\r\n");
+        this.chunks = lines.pop();
+        lines.forEach((line) => controller.enqueue(line));
+      }
+
+      flush(controller) {
+        controller.enqueue(this.chunks);
+      }
+    }
+
+    async function onStartButtonClick() {
+      try {
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+
+        // 初回のコマンド送信
+        const commands = ['Clock?\r\n', 'DRD?\r\n', '\r\n'];
+        for (let i = 0; i < commands.length; i++) {
+          const writer = port.writable.getWriter();
+          const textEncoder = new TextEncoder();
+          const dataArrayBuffer = textEncoder.encode(commands[i]);
+          await writer.write(dataArrayBuffer);
+          writer.releaseLock();
+          await sleep(2000); // 2秒待つ（必要に応じて調整）
+
+          // 応答データ
+          /*
+          d0 = "xxx" カウンタ(1～600)
+          d1 = "xxx.x" メインチャンネル Lp
+          d2 = "xxx.x" メインチャンネル Leq
+          d3 = "xxx.x" メインチャンネル Lmax
+          d4 = "xxx.x" メインチャンネル Lmin
+          d5 = "xxx.x" 付加演算値
+          d6 = "xxx.x" サブチャンネル Lp
+          d7 = 0 または 1 オーバー情報（あり: 1, なし: 0）
+          d8 = 0 または 1 アンダー情報（あり: 1, なし: 0）
+          */
+          // 81, 46.3, 46.9, 46.4, 45.2, --.-, --.-,0,0
+        }
+
+        while (port.readable) {
+          // ▼追加した部分2
+          const textDecoder = new TextDecoderStream();
+          const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+          const reader = textDecoder.readable
+            .pipeThrough(new TransformStream(new LineBreakTransformer()))
+            .getReader();
+
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) {
+                console.log("Canceled");
+                break;
+              }
+              // ▼ここでデコードの処理をしていたのを削除
+              console.log(value);
+            }
+          } catch (error) {
+            console.log("Error: Read");
+            console.log(error);
+          } finally {
+            reader.releaseLock();
+          }
+        }
+      } catch (error) {
+        console.log("Error: Open");
+        console.log(error);
+      }
+    }
+  </script>
+</body>
+
+</html>

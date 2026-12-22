@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>週間ローテーション</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="h-screen flex flex-col bg-gray-900 text-gray-100">
+    <!-- 上部 iframeエリア -->
+    <div class="flex-none h-[80vh] max-h-[80vh] border-b border-gray-700">
+        <h1 class="text-3xl p-5">週間ローテーション · サンプル</h1>
+    </div>
+
+    <!-- 下部 フリーエリア -->
+    <div class="flex-1 overflow-auto">
+        <!-- <h2 class="text-xl font-semibold mb-4">フリーエリア</h2> -->
+
+        <!-- 下部 フリーエリア -->
+        <div class="flex-1 py-2 px-5 overflow-auto">
+            <div class="overflow-x-auto">
+                <table class="w-full table-fixed border-collapse text-xl sm:text-2xl align-middle">
+                    <colgroup>
+                        <col class="w-[12.5%]" />
+                        <col class="w-[12.5%]" />
+                        <col class="w-[12.5%]" />
+                        <col class="w-[12.5%]" />
+                        <col class="w-[12.5%]" />
+                        <col class="w-[12.5%]" />
+                        <col class="w-[12.5%]" />
+                        <col class="w-[12.5%]" />
+                    </colgroup>
+                    <thead>
+                        <tr class="bg-gray-600 text-gray-100">
+                            <th class="px-3 py-2 border border-gray-700 text-left"></th>
+                            <th class="px-3 py-2 border border-gray-700 text-left">当番1</th>
+                            <th class="px-3 py-2 border border-gray-700 text-left">当番2</th>
+                            <th class="px-3 py-2 border border-gray-700 text-left">当番3</th>
+                            <th class="px-3 py-2 border border-gray-700 text-left">当番4</th>
+                            <th class="px-3 py-2 border border-gray-700 text-left">当番5</th>
+                            <th class="px-3 py-2 border border-gray-700 text-left">当番6</th>
+                            <th class="px-3 py-2 border border-gray-700 text-left">当番7</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rot-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="flex-1 px-3 py-2 bg-slate-100 text-gray-800">※自動でローテーションされます。</div>
+
+    </div>
+    <script>
+        // ===== 設定 =====
+        const WEEK_START = 1;                 // 0=日,1=月
+        const START_DATE = "2025-10-27";      // 任意の開始日（基準週）
+
+        // 役割(+セル色)をセットで定義（列数＝この配列長）
+        const base = [
+            { name: "チーム A", cls: "" },
+            { name: "チーム B", cls: "bg-yellow-600" },
+            { name: "チーム C", cls: "" },
+            { name: "チーム D", cls: "bg-yellow-600" },
+            { name: "チーム E", cls: "" },
+            { name: "チーム F", cls: "bg-red-500" },
+            { name: "チーム G", cls: "" },
+        ];
+
+        // ===== Util =====
+        function getWeekStart(d = new Date(), weekStart = 1) {
+            const day = d.getDay(); // 0=日
+            const diff = (day === 0 && weekStart === 1) ? -6 : (weekStart - day);
+            const r = new Date(d);
+            r.setDate(d.getDate() + diff);
+            r.setHours(0, 0, 0, 0);
+            return r;
+        }
+        const addDays = (d, n) => { const r = new Date(d); r.setDate(d.getDate() + n); return r; };
+        const fmtJP = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}～`;
+        const rotRight = (arr, k) => {
+            const n = arr.length, r = new Array(n);
+            const m = ((k % n) + n) % n; // 安全な正のmod
+            for (let i = 0; i < n; i++) r[(i + m) % n] = arr[i];
+            return r;
+        };
+
+        // ===== 直近1週だけ描画 =====
+        (function renderOneRow() {
+            const tbody = document.getElementById('rot-body');
+            if (!tbody) return;
+
+            const startWeek = getWeekStart(new Date(START_DATE), WEEK_START); // 基準週頭
+            const thisWeek = getWeekStart(new Date(), WEEK_START);           // 直近(今週)の週頭
+
+            // 何週分進んだか（負にもなり得る）
+            const weeksDiff = Math.floor((thisWeek - startWeek) / (7 * 24 * 60 * 60 * 1000));
+
+            // 今週の配列＝基準から weeksDiff 週ローテ
+            const roles = rotRight(base, weeksDiff);
+
+            // tr
+            const tr = document.createElement('tr');
+
+            // 先頭セル：週開始日
+            const tdDate = document.createElement('td');
+            tdDate.className = "px-3 py-2 border border-gray-700 whitespace-nowrap";
+            tdDate.textContent = fmtJP(thisWeek);
+            tr.appendChild(tdDate);
+
+            // 役割セル
+            for (const role of roles) {
+                const td = document.createElement('td');
+                td.className = "px-3 py-1 border border-gray-700" + (role.cls ? ` ${role.cls}` : "");
+                td.textContent = role.name;
+                tr.appendChild(td);
+            }
+
+            tbody.appendChild(tr);
+        })();
+    </script>
+</body>
+
+</html>

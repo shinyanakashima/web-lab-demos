@@ -1,0 +1,1 @@
+{"itemsA":["機器A1","機器A2","機器A3"],"itemsB":["スライドID B1","スライドID B2","スライドID B3"],"itemsC":["アイテムC1","アイテムC2","アイテムC3"],"connections":[{"source":"a-0","target":"b-1"},{"source":"a-1","target":"b-0"},{"source":"a-2","target":"b-2"},{"source":"b-1","target":"c-0"},{"source":"b-0","target":"c-1"}]}

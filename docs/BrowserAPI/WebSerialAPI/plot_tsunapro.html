@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Web Serial（複数グラフ化）</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment-with-locales.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@2.8.0"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/chartjs-plugin-streaming@1.8.0/dist/chartjs-plugin-streaming.min.js"></script>
+</head>
+
+<body>
+    <h1>Web Serial（複数グラフ化）</h1>
+    <button onclick="onStartButtonClick()">接続</button>
+    <br>
+    <div class="grid-container">
+        <div class="grid-item">
+            <canvas id="tempChart"></canvas>
+        </div>
+        <div class="grid-item">
+            <canvas id="humidChart"></canvas>
+        </div>
+        <div class="grid-item">
+            <canvas id="pressChart"></canvas>
+        </div>
+    </div>
+    <style>
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            /* 3列のグリッドを作成 */
+            gap: 20px;
+            /* グリッドアイテム間の間隔 */
+        }
+
+        .grid-item {
+            /* グリッドアイテムのスタイル */
+            padding: 10px;
+            border: 1px solid #ccc;
+        }
+    </style>
+    <script>
+        class LineBreakTransformer {
+            constructor() {
+                this.chunks = "";
+            }
+
+            transform(chunk, controller) {
+                this.chunks += chunk;
+                const lines = this.chunks.split("\r\n");
+                this.chunks = lines.pop();
+                lines.forEach((line) => controller.enqueue(line));
+            }
+
+            flush(controller) {
+                controller.enqueue(this.chunks);
+            }
+        }
+
+        const tempCtx = document.getElementById("tempChart").getContext("2d");
+        const humidCtx = document.getElementById("humidChart").getContext("2d");
+        const pressCtx = document.getElementById("pressChart").getContext("2d");
+
+        let tempChart = new Chart(tempCtx, {
+            type: "line",
+            data: {
+                datasets: [
+                    {
+                        label: '温度',
+                        borderColor: 'rgb(200, 50, 50)',
+                        backgroundColor: 'rgba(200, 50, 50, 0.2)',
+                        data: [],
+                    }
+                ],
+            },
+            options: {
+                scales: {
+                    yAxes: [{
+                        ticks: {
+                            suggestedMin: 0, // 最小値を設定
+                            suggestedMax: 40, // 最大値を設定
+                        }
+                    }],
+                    xAxes: [{
+                        type: "realtime",
+                        realtime: {
+                            delay: 500,
+                        },
+                    }],
+                },
+                plugins: {
+                    annotation: {
+                        annotations: [{
+                            type: 'line',
+                            mode: 'horizontal',
+                            scaleID: 'y-axis-0',
+                            value: 20, // 基準線の値を設定
+                            borderColor: 'rgb(50, 50, 50)',
+                            borderWidth: 2,
+                            label: {
+                                content: '基準線',
+                                enabled: true,
+                                position: 'right',
+                            }
+                        }]
+                    }
+                }
+            },
+        });
+
+        let humidChart = new Chart(humidCtx, {
+            type: "line",
+            data: {
+                datasets: [
+                    {
+                        label: '湿度',
+                        borderColor: 'rgb(50, 50, 200)',
+                        backgroundColor: 'rgba(50, 50, 200, 0.2)',
+                        data: [],
+                    }
+                ],
+            },
+            options: {
+                scales: {
+                    yAxes: [{
+                        ticks: {
+                            suggestedMin: 20, // 最小値を設定
+                            suggestedMax: 70, // 最大値を設定
+                        }
+                    }],
+                    xAxes: [{
+                        type: "realtime",
+                        realtime: {
+                            delay: 500,
+                        },
+                    }],
+                },
+            },
+        });
+
+        let pressChart = new Chart(pressCtx, {
+            type: "line",
+            data: {
+                datasets: [
+                    {
+                        label: '気圧',
+                        borderColor: 'rgb(50, 200, 50)',
+                        backgroundColor: 'rgba(50, 200, 50, 0.2)',
+                        data: [],
+                    }
+                ],
+            },
+            options: {
+                scales: {
+                    yAxes: [{
+                        ticks: {
+                            suggestedMin: 800, // 最小値を設定
+                            suggestedMax: 1050, // 最大値を設定
+                        }
+                    }],
+                    xAxes: [{
+                        type: "realtime",
+                        realtime: {
+                            delay: 500,
+                        },
+                    }],
+                },
+            },
+        });
+
+        async function onStartButtonClick() {
+            try {
+                const port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 115200 });
+
+                while (port.readable) {
+                    const textDecoder = new TextDecoderStream();
+                    const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+                    const reader = textDecoder.readable
+                        .pipeThrough(new TransformStream(new LineBreakTransformer()))
+                        .getReader();
+
+                    try {
+                        while (true) {
+                            const { value, done } = await reader.read();
+                            if (done) {
+                                console.log("Canceled");
+                                break;
+                            }
+                            console.log(value);
+                            let [temp, humid, press] = value.split(",").map(v => v.trim());
+
+                            if (temp.startsWith("t")) {
+                                console.log("value=" + temp.slice(5));
+                                tempChart.data.datasets[0].data.push({
+                                    x: Date.now(),
+                                    y: parseFloat(temp.slice(5)),
+                                });
+                                tempChart.update({ duration: 0 });
+                            }
+                            if (humid.startsWith("h")) {
+                                console.log("value=" + humid.slice(6));
+                                humidChart.data.datasets[0].data.push({
+                                    x: Date.now(),
+                                    y: parseFloat(humid.slice(6)),
+                                });
+                                humidChart.update({ duration: 0 });
+                            }
+                            if (press.startsWith("p")) {
+                                console.log("value=" + press.slice(6));
+                                pressChart.data.datasets[0].data.push({
+                                    x: Date.now(),
+                                    y: parseFloat(press.slice(6)),
+                                });
+                                pressChart.update({ duration: 0 });
+                            }
+                        }
+                    } catch (error) {
+                        console.log("Error: Read");
+                        console.log(error);
+                    } finally {
+                        reader.releaseLock();
+                    }
+                }
+            } catch (error) {
+                console.log("Error: Open");
+                console.log(error);
+            }
+        }
+    </script>
+</body>
+
+</html>

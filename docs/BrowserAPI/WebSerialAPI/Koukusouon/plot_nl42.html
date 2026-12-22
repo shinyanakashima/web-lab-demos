@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NL42-A Web</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment-with-locales.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@2.8.0"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/chartjs-plugin-streaming@1.8.0/dist/chartjs-plugin-streaming.min.js"></script>
+</head>
+
+<body>
+    <h1>ぬるぬるくん（NL42-A Web）</h1>
+    <button onclick="onStartButtonClick()">接続</button>
+    <button onclick="onStopButtonClick()">停止</button>
+    <br>
+    <div class="grid-container">
+        <div class="grid-item">
+            <canvas id="LpChart"></canvas>
+        </div>
+        <div class="grid-item">
+            <canvas id="LeqChart"></canvas>
+        </div>
+    </div>
+    <style>
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            /* 3列のグリッドを作成 */
+            gap: 20px;
+            /* グリッドアイテム間の間隔 */
+        }
+
+        .grid-item {
+            /* グリッドアイテムのスタイル */
+            padding: 10px;
+            border: 1px solid #ccc;
+        }
+    </style>
+    <script>
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        class LineBreakTransformer {
+            constructor() {
+                this.chunks = "";
+            }
+
+            transform(chunk, controller) {
+                this.chunks += chunk;
+                const lines = this.chunks.split("\r\n");
+                this.chunks = lines.pop();
+                lines.forEach((line) => controller.enqueue(line));
+            }
+
+            flush(controller) {
+                controller.enqueue(this.chunks);
+            }
+        }
+
+        const LpCtx = document.getElementById("LpChart").getContext("2d");
+        const LeqCtx = document.getElementById("LeqChart").getContext("2d");
+
+        let LpChart = new Chart(LpCtx, {
+            type: "line",
+            data: {
+                datasets: [
+                    {
+                        label: 'Lp',
+                        borderColor: 'rgb(200, 50, 50)',
+                        backgroundColor: 'rgba(200, 50, 50, 0.2)',
+                        data: [],
+                    }
+                ],
+            },
+            options: {
+                scales: {
+                    yAxes: [{
+                        ticks: {
+                            suggestedMin: 0, // 最小値を設定
+                            suggestedMax: 40, // 最大値を設定
+                        }
+                    }],
+                    xAxes: [{
+                        type: "realtime",
+                        realtime: {
+                            delay: 500,
+                        },
+                    }],
+                },
+                plugins: {
+                    annotation: {
+                        annotations: [{
+                            type: 'line',
+                            mode: 'horizontal',
+                            scaleID: 'y-axis-0',
+                            value: 20, // 基準線の値を設定
+                            borderColor: 'rgb(50, 50, 50)',
+                            borderWidth: 2,
+                            label: {
+                                content: '基準線',
+                                enabled: true,
+                                position: 'right',
+                            }
+                        }]
+                    }
+                }
+            },
+        });
+
+        let LeqChart = new Chart(LeqCtx, {
+            type: "line",
+            data: {
+                datasets: [
+                    {
+                        label: 'Leq',
+                        borderColor: 'rgb(50, 50, 200)',
+                        backgroundColor: 'rgba(50, 50, 200, 0.2)',
+                        data: [],
+                    }
+                ],
+            },
+            options: {
+                scales: {
+                    yAxes: [{
+                        ticks: {
+                            suggestedMin: 20, // 最小値を設定
+                            suggestedMax: 70, // 最大値を設定
+                        }
+                    }],
+                    xAxes: [{
+                        type: "realtime",
+                        realtime: {
+                            delay: 500,
+                        },
+                    }],
+                },
+            },
+        });
+
+        let port;
+        let reader;
+        let writer;
+        let stopRequested = false;
+
+        async function onStartButtonClick() {
+            try {
+                port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 9600 });
+
+                // 初回のコマンド送信
+                const commands = ['Clock?\r\n', 'DRD?\r\n', '\r\n'];
+                for (let i = 0; i < commands.length; i++) {
+                    writer = port.writable.getWriter();
+                    const textEncoder = new TextEncoder();
+                    const dataArrayBuffer = textEncoder.encode(commands[i]);
+                    await writer.write(dataArrayBuffer);
+                    writer.releaseLock();
+                    await sleep(2000); // 2秒待つ（必要に応じて調整）
+
+                    // 応答データ
+                    /*
+                    d0 = "xxx" カウンタ(1～600)
+                    d1 = "xxx.x" メインチャンネル Lp
+                    d2 = "xxx.x" メインチャンネル Leq
+                    d3 = "xxx.x" メインチャンネル Lmax
+                    d4 = "xxx.x" メインチャンネル Lmin
+                    d5 = "xxx.x" 付加演算値
+                    d6 = "xxx.x" サブチャンネル Lp
+                    d7 = 0 または 1 オーバー情報（あり: 1, なし: 0）
+                    d8 = 0 または 1 アンダー情報（あり: 1, なし: 0）
+                    */
+                    // 81, 46.3, 46.9, 46.4, 45.2, --.-, --.-,0,0
+                }
+
+                while (port.readable) {
+                    const textDecoder = new TextDecoderStream();
+                    const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+                    reader = textDecoder.readable
+                        .pipeThrough(new TransformStream(new LineBreakTransformer()))
+                        .getReader();
+
+                    try {
+                        while (true) {
+                            const { value, done } = await reader.read();
+                            if (done || stopRequested) {
+                                console.log("Canceled");
+                                LpChart.update({ duration: 0 }); // アニメーションを無効化
+                                LeqChart.update({ duration: 0 });
+                                break;
+                            }
+                            // console.log(value);
+                            let receivevData = value.split(",").map(v => v.trim());
+                            console.log(receivevData);
+                            if (receivevData[1]) {
+                                LpChart.data.datasets[0].data.push({
+                                    x: Date.now(),
+                                    y: parseFloat(receivevData[1]),
+                                });
+                                LpChart.update({ duration: 0 });
+                            }
+                            if (receivevData[2]) {
+                                LeqChart.data.datasets[0].data.push({
+                                    x: Date.now(),
+                                    y: parseFloat(receivevData[2]),
+                                });
+                                LeqChart.update({ duration: 0 });
+                            }
+                        }
+                    } catch (error) {
+                        console.log("Error: Read");
+                        console.log(error);
+                    } finally {
+                        reader.releaseLock();
+                    }
+                }
+            } catch (error) {
+                console.log("Error: Open");
+                console.log(error);
+            }
+        }
+
+
+        async function onStopButtonClick() {
+            try {
+                stopRequested = true;
+                if (writer && !writer.closed) {
+                    // 停止要求の伝送コード＜SUB＞ (16進数表記: 1AH) を送信する
+                    const subCode = new Uint8Array([0x1A]);
+                    await writer.write(subCode);
+                    await writer.close();
+                }
+                if (reader) {
+                    await reader.cancel();
+                    reader = null;
+                }
+                if (port) {
+                    await port.close();
+                    port = null;
+                }
+                console.log("Serial communication stopped.");
+            } catch (error) {
+                console.log("Error: Stop");
+                console.log(error);
+            }
+        }
+    </script>
+</body>
+
+</html>
