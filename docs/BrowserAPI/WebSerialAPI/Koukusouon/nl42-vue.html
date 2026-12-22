@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 
 <head>
@@ -25,11 +25,11 @@
 </head>
 
 <body>
-    <h1>ぬるぬるくん1（NL42-A Web）</h1>
+    <h1>NL-42 グラフの表示テスト</h1>
     <div id="app">
-        <p :disabled="running" :disabled="!running">??????????????????????</p><div id="control">
-            <button @click="startConnection">接続</button>
-            <button @click="stopConnection">停止</button>
+        <p>動作確認用の乱数です。実測値ではありません。</p><div id="control">
+            <button @click="startConnection" :disabled="running">開始</button>
+            <button @click="stopConnection" :disabled="!running">停止</button>
         </div>
         <div class="grid-container">
             <div class="grid-item">
@@ -49,7 +49,7 @@ Vue.createApp({
   mounted() {
     charts = ["Lp", "Leq"].map((label,i) => new Chart(document.getElementById(label+"Chart"), {
       type: "line",
-      data: {datasets: [{label: label+" (????)", data: [], fill:false,
+      data: {datasets: [{label: label+" (サンプル)", data: [], fill:false,
         borderColor: i ? "#d67645" : "#11857c"}]},
       options: {scales:{xAxes:[{type:"realtime",realtime:{
         pause:true,delay:1500,duration:20000,refresh:500,
