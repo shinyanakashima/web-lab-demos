@@ -1,5 +1,5 @@
-import {
-  AmbientLight,
+﻿import {
+  AmbientLight, Box3, Vector3,
   AxesHelper,
   DirectionalLight,
   GridHelper,
@@ -15,19 +15,6 @@ const ifcLoader = new IFCLoader();
 await ifcLoader.ifcManager.setWasmPath( './js/three/examples/jsm/loaders/ifc/' )
 
 const input = document.getElementById("file-input");
-input.addEventListener(
-  "change",
-  (changed) => {
-    const file = changed.target.files[0];
-    var ifcURL = URL.createObjectURL(file);
-    ifcLoader.load(ifcURL, (ifcModel) => {
-      scene.add(ifcModel)
-    });
-  },
-  false
-);
-
-// Three.jsのシーンを作成します。
 const scene = new Scene();
 
 // ビューポートのサイズを格納するオブジェクト
@@ -59,7 +46,7 @@ scene.add(directionalLight.target);
 const threeCanvas = document.getElementById("three-canvas");
 const renderer = new WebGLRenderer({
   canvas: threeCanvas,
-  alpha: true,
+  alpha: true, antialias: true,
 });
 
 renderer.setSize(size.width, size.height);
@@ -96,3 +83,46 @@ window.addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   renderer.setSize(size.width, size.height);
 });
+const sample = document.querySelector("#sample");
+const status = document.querySelector("#status");
+let active;
+async function openModel(file) {
+  input.disabled = sample.disabled = true;
+  status.textContent = "モデルを読み込み中…";
+  let model;
+  try {
+    const bytes = file ? await file.arrayBuffer() : await fetch("pavilion.ifc").then(r => {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.arrayBuffer();
+    });
+    if (!new TextDecoder().decode(bytes.slice(0,128)).includes("ISO-10303-21")) throw new Error("Invalid IFC");
+    model = await ifcLoader.parse(bytes);
+    const bounds = new Box3().setFromObject(model);
+    const center = bounds.getCenter(new Vector3());
+    const radius = bounds.getSize(new Vector3()).length() / 2;
+    if (!(radius > 0 && Number.isFinite(radius))) throw new Error("No geometry");
+    if (active) ifcLoader.ifcManager.close(active.modelID, scene);
+    active = model;
+    scene.add(model);
+    controls.target.copy(center);
+    const distance = 1.3 * radius / Math.sin(camera.fov * Math.PI / 360) / Math.min(1,camera.aspect);
+    camera.position.copy(center).addScaledVector(new Vector3(1,.65,1.5).normalize(), distance);
+    camera.near = radius / 1000;
+    camera.far = distance * 100;
+    camera.updateProjectionMatrix();
+    grid.visible = axes.visible = false;
+    controls.update();
+    status.textContent = (file?.name ?? "パビリオン") + " を表示中";
+  } catch (error) {
+    if (model && active !== model) ifcLoader.ifcManager.close(model.modelID,scene);
+    status.textContent = "読み込めません。IFC ファイルを確認してください。";
+    console.error(error);
+  } finally {
+    input.value = "";
+    input.disabled = sample.disabled = false;
+  }
+}
+sample.onclick = () => openModel();
+input.onchange = () => { if (input.files.length) openModel(input.files[0]); };
+input.disabled = sample.disabled = false;
+status.textContent = "サンプルまたは手元の IFC を開いてください。";

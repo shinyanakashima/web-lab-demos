@@ -1,14 +1,21 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" type="text/css" href="css/styles.css"/>
-    <title>Document</title>
+    <title>IFC モデルビューア</title>
 </head>
 <body>
-    <input type="file" name="load" id="file-input" />
+    <section>
+      <a href="../../">← Web Lab</a>
+      <h1>IFC モデルビューア</h1>
+      <button id="sample" disabled>サンプルを開く</button>
+      <label>IFC を選択<input type="file" id="file-input" accept=".ifc" disabled></label>
+      <p id="status" role="status">初期化中…</p>
+      <small>ドラッグで回転 · ホイールで拡大縮小<br>ファイルはブラウザー内で処理します。</small>
+    </section>
     <canvas id="three-canvas"></canvas>
     <script type="importmap">
         {
@@ -21,3 +28,4 @@
     <script src="js/main.js" type="module"></script>
 </body>
 </html>
+
