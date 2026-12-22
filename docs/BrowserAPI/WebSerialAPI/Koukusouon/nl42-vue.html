@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NL42-A Web</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment-with-locales.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@2.8.0"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/chartjs-plugin-streaming@1.8.0/dist/chartjs-plugin-streaming.min.js"></script>
+    <style>
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(340px,100%), 1fr));
+            gap: 20px;
+        }
+
+        .grid-item {
+            padding: 10px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>ぬるぬるくん1（NL42-A Web）</h1>
+    <div id="app">
+        <p :disabled="running" :disabled="!running">??????????????????????</p><div id="control">
+            <button @click="startConnection">接続</button>
+            <button @click="stopConnection">停止</button>
+        </div>
+        <div class="grid-container">
+            <div class="grid-item">
+                <canvas id="LpChart"></canvas>
+            </div>
+            <div class="grid-item">
+                <canvas id="LeqChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+
+<script>
+let charts = [];
+Vue.createApp({
+  data: () => ({running: false}),
+  mounted() {
+    charts = ["Lp", "Leq"].map((label,i) => new Chart(document.getElementById(label+"Chart"), {
+      type: "line",
+      data: {datasets: [{label: label+" (????)", data: [], fill:false,
+        borderColor: i ? "#d67645" : "#11857c"}]},
+      options: {scales:{xAxes:[{type:"realtime",realtime:{
+        pause:true,delay:1500,duration:20000,refresh:500,
+        onRefresh: chart => {
+          if (this.running) chart.data.datasets[0].data.push({x: Date.now(),y:Math.random()});
+        }
+      }}]}}
+    }));
+  },
+  methods: {
+    setRunning(value) {
+      this.running = value;
+      for(const chart of charts) {
+        chart.options.scales.xAxes[0].realtime.pause = !value;
+        chart.update({duration:0});
+      }
+    },
+    startConnection(){this.setRunning(true)},
+    stopConnection(){this.setRunning(false)}
+  }
+}).mount("#app");
+</script></body></html>
