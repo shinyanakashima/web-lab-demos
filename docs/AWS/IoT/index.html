@@ -1,0 +1,47 @@
+﻿<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://*.amazonaws.com wss://*.amazonaws.com; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MQTT 受信モニター | Web Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f6;color:#163942;font:15px/1.7 system-ui}
+main{width:min(920px,92%);margin:32px auto}a{color:#08675c}h1{font-size:clamp(24px,5vw,38px);margin:16px 0}
+section,form{padding:22px;background:white;border:1px solid #dae5e5;border-radius:16px;margin:15px 0}
+button,input{font:inherit;border:1px solid #a6babb;border-radius:8px;padding:8px 14px}
+button{background:#11645f;color:white;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.secondary{background:white;color:#174751}
+label{display:block;margin:12px 0}input{display:block;width:100%}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#status{color:#096453}summary{cursor:pointer;font-weight:650}
+p{color:#476267;margin:8px 0 16px}ul{list-style:none;margin:0;padding:0}
+li{border-top:1px solid #dce5e5;padding:12px 0;overflow-wrap:anywhere}
+pre{margin:4px 0;white-space:pre-wrap;color:#164b62}
+</style>
+<main>
+<a href="../../">← Web Lab</a>
+<h1>MQTT 受信モニター</h1>
+<section>
+<b>温湿度センサーの模擬データ</b>
+<p>ブラウザー内で2秒ごとに生成します。AWS への接続は不要です。</p>
+<button id="demo">模擬受信を開始</button>
+</section>
+<form autocomplete="off">
+<details>
+<summary>AWS IoT Core から受信する</summary>
+<p>Cognito のゲストアクセスと購読権限が設定された環境用です。接続先とトピックは保存しません。秘密鍵やパスワードは入力しないでください。</p>
+<label>IoT エンドポイント（ホスト名）<input id="host" required placeholder="example-ats.iot.ap-northeast-1.amazonaws.com"></label>
+<label>Identity Pool ID<input id="pool" required placeholder="ap-northeast-1:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+<label>トピック（完全一致）<input id="topic" required placeholder="lab/sensor/01"></label>
+<button id="connect" disabled>接続して購読</button>
+</details>
+</form>
+<section>
+<div class="row"><b id="status" role="status">待機中</b><button id="stop" disabled>停止</button><button class="secondary" id="clear">消去</button></div>
+<p>最新50件を表示します。本文は先頭4,096バイトまでです。</p>
+<ul id="log"></ul>
+</section>
+</main>
+<script src="client.js" defer></script>
+</html>
